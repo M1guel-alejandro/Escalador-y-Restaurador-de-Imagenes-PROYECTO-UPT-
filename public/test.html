@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Image Upscaler | Pro</title>
+    <link rel="stylesheet" href="assets/css/style.css">
+    <style>
+        /* Estilos rápidos para visualización inmediata */
+        .container { max-width: 800px; margin: 50px auto; text-align: center; font-family: sans-serif; }
+        .upload-zone { border: 2px dashed #ccc; padding: 40px; border-radius: 10px; cursor: pointer; transition: 0.3s; }
+        .upload-zone:hover { border-color: #007bff; background: #f8f9fa; }
+        .preview-container { margin-top: 20px; display: none; }
+        #imagePreview { max-width: 100%; border-radius: 5px; }
+        .loading { display: none; margin: 20px 0; }
+        .btn-upscale { background: #007bff; color: white; border: none; padding: 12px 24px; border-radius: 5px; cursor: pointer; font-size: 16px; margin-top: 20px; }
+        .btn-upscale:disabled { background: #ccc; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Escalador de Imágenes IA</h1>
+    <p>Aumenta la resolución de tus fotos usando Real-ESRGAN</p>
+
+    <div class="upload-zone" id="dropZone">
+        <p>Arrastra tu imagen aquí o haz clic para seleccionar</p>
+        <input type="file" id="fileInput" accept="image/*" hidden>
+    </div>
+
+    <div class="preview-container" id="previewContainer">
+        <h3>Vista previa original:</h3>
+        <img id="imagePreview" src="" alt="Preview">
+        <br>
+        <button class="btn-upscale" id="upscaleBtn">Escalar Imagen (4x)</button>
+    </div>
+
+    <div class="loading" id="loader">
+        <p>Procesando imagen con IA... Esto puede tardar unos segundos.</p>
+        <progress value="0" max="100" id="progressBar" style="width: 100%;"></progress>
+    </div>
+
+    <div id="resultContainer" style="margin-top: 30px;"></div>
+</div>
+
+<script>
+    const fileInput = document.getElementById('fileInput');
+    const dropZone = document.getElementById('dropZone');
+    const previewContainer = document.getElementById('previewContainer');
+    const imagePreview = document.getElementById('imagePreview');
+    const upscaleBtn = document.getElementById('upscaleBtn');
+    const loader = document.getElementById('loader');
+    const resultContainer = document.getElementById('resultContainer');
+
+    // 1. Manejo de selección de archivo
+    dropZone.onclick = () => fileInput.click();
+
+    fileInput.onchange = (e) => {
+        const file = e.target.files[0];
+        if (file) {
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                imagePreview.src = event.target.result;
+                previewContainer.style.display = 'block';
+                resultContainer.innerHTML = ''; // Limpiar resultados previos
+            };
+            reader.readAsDataURL(file);
+        }
+    };
+
+    // 2. Envío de imagen al servidor (AJAX)
+    upscaleBtn.onclick = async () => {
+        const file = fileInput.files[0];
+        if (!file) return;
+
+        const formData = new FormData();
+        formData.append('image', file);
+
+        // UI State: Mostramos cargando
+        upscaleBtn.disabled = true;
+        loader.style.display = 'block';
+
+        try {
+            const response = await fetch('upload.php', {
+                method: 'POST',
+                body: formData
+            });
+
+            const data = await response.json();
+
+            if (data.success) {
+                resultContainer.innerHTML = `
+                    <h3>¡Listo! Resultado escalado:</h3>
+                    <img src="${data.url}" style="max-width: 100%; border: 2px solid #28a745;">
+                    <br>
+                    <a href="${data.url}" download class="btn-upscale" style="display:inline-block; text-decoration:none; background:#28a745;">Descargar Alta Resolución</a>
+                `;
+            } else {
+                alert('Error: ' + data.message);
+            }
+        } catch (error) {
+            console.error('Error en la petición:', error);
+            alert('Ocurrió un error al conectar con el servidor.');
+        } finally {
+            loader.style.display = 'none';
+            upscaleBtn.disabled = false;
+        }
+    };
+</script>
+
+</body>
+</html>
